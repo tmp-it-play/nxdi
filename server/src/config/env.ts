@@ -36,7 +36,10 @@ const environmentSchema = z
     CRON_SECRET: optionalString,
     DATAGSM_CLIENT_ID: optionalString,
     DATAGSM_CLIENT_SECRET: optionalString,
-    DATAGSM_REDIRECT_URI: z.string().url().optional(),
+    DATAGSM_REDIRECT_URI: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+      z.string().trim().url().optional()
+    ),
     ENABLE_DEV_LOGIN: z.enum(["true", "false"]).default("true"),
     FMP_API_KEY: optionalString,
     SMTP_HOST: z.string().trim().min(1).max(253).regex(/^[a-zA-Z0-9.-]+$/),

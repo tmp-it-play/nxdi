@@ -182,11 +182,11 @@ function fmpApiKey() {
 }
 
 function krxOpenApiKey() {
-  return process.env.KRX_OPENAPI_AUTH_KEY?.trim() ?? process.env.KRX_AUTH_KEY?.trim();
+  return process.env.KRX_OPENAPI_AUTH_KEY?.trim() || process.env.KRX_AUTH_KEY?.trim() || undefined;
 }
 
 function openDartApiKey() {
-  return process.env.OPENDART_API_KEY?.trim() ?? process.env.DART_API_KEY?.trim();
+  return process.env.OPENDART_API_KEY?.trim() || process.env.DART_API_KEY?.trim() || undefined;
 }
 
 async function fetchWithTimeout(
