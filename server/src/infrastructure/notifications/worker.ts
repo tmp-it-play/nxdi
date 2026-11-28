@@ -25,8 +25,13 @@ export function startNotificationWorker(environment: Environment, logger: Fastif
           for (let i = 0; i < environment.MAIL_BATCH_SIZE && !stopped; i++) {
             if (!await dispatcher.runOne()) break;
           }
-        } catch {
-          logger.error({ code: "NOTIFICATION_WORKER_FAILED" }, "Notification worker failed; durable queue will be checked again");
+        } catch (error) {
+          // Name and code only: messages can carry recipient addresses or mail content.
+          const errorCode = error && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : undefined;
+          logger.error(
+            { code: "NOTIFICATION_WORKER_FAILED", errorName: error instanceof Error ? error.name : typeof error, errorCode },
+            "Notification worker failed; durable queue will be checked again"
+          );
         }
       } while (wakeRequested && !stopped);
     })().finally(() => { running = undefined; });
