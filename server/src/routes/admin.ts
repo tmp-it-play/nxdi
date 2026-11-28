@@ -158,17 +158,17 @@ export async function registerAdminRoutes(app: FastifyInstance) {
   });
 
   app.post("/api/admin/portfolio/cash", async (request, reply) => {
-    if (!admin(request)) return reply.code(403).send({ message: "관리자 권한이 필요합니다" });
+    if (!admin(request)) return rejectAdminForm(reply);
     const parsed = z.object({
       currency: z.enum(["KRW", "USD"]),
       balance: z.string().trim().min(1).max(20),
       expectedVersion: z.union([z.number(), z.string().regex(/^\d+$/)]).pipe(z.coerce.number().int().nonnegative().max(2_147_483_647))
     }).strict().safeParse(formBody(request));
-    if (!parsed.success) return reply.code(400).send({ message: "통화와 잔액을 확인해주세요" });
+    if (!parsed.success) return adminError(reply, "invalid_cash_form");
     const result = await updateCashBalance(parsed.data);
-    if (result.status === "conflict") return reply.code(409).send({ message: "다른 변경이 저장되었습니다. 새로고침 후 다시 수정해주세요" });
-    if (result.status === "not_found") return reply.code(404).send({ message: "현금 초기화가 필요합니다" });
-    if (result.status === "invalid") return reply.code(400).send({ message: "원화는 정수, 달러는 소수 둘째 자리까지 0 이상 1조 이하로 입력해주세요" });
+    if (result.status === "conflict") return adminError(reply, "cash_conflict");
+    if (result.status === "not_found") return adminError(reply, "cash_not_found");
+    if (result.status === "invalid") return adminError(reply, "invalid_cash_balance");
     return adminSuccess(reply, "cash-updated", result.status === "unchanged" ? "잔액 변경이 없습니다" : "현금 잔액과 당일 평가 기록이 저장되었습니다");
   });
 
@@ -397,6 +397,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       const code = prismaCode(error);
       if (code === "P2002") return reply.code(409).send({ error: "같은 공시가 이미 이 날짜에 등록되어 있습니다." });
       if (code === "P2025") return reply.code(404).send({ error: "핀을 찾을 수 없습니다." });
+      request.log.error({ err: error, roadmapEventId: id.data }, "Roadmap event update failed");
       return reply.code(500).send({ error: "핀을 저장하지 못했습니다." });
     }
   });
@@ -410,6 +411,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return { deleted: true, id: id.data };
     } catch (error) {
       if (prismaCode(error) === "P2025") return reply.code(404).send({ error: "핀을 찾을 수 없습니다." });
+      request.log.error({ err: error, roadmapEventId: id.data }, "Roadmap event delete failed");
       return reply.code(500).send({ error: "핀을 삭제하지 못했습니다." });
     }
   });
