@@ -5,8 +5,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { activeInvestorRecipients, calculateMonthlyPayouts, dueNotificationPeriods, kstDateKey, type NotificationType } from "../../domain/notifications/index.js";
 import type { Disclosure, PortfolioOverview } from "../../domain/types.js";
+import { totalReturnAccrualsFromRows } from "../../domain/monthly-investor-payouts.js";
 import { readDisclosure } from "../disclosures.js";
-import { readPayoutContext } from "../payouts.js";
+import { readMonthlyInvestorPayouts, readPayoutContext } from "../payouts.js";
 import { getManualPortfolioOverview } from "../portfolio-store.js";
 import { prisma } from "../prisma.js";
 import { renderDisclosureEmail, renderMonthlyPayoutEmail, renderQuarterlyHoldingsEmail, TEMPLATE_VERSION } from "./templates.js";
@@ -22,11 +23,14 @@ export function checkedPortfolio(portfolio: PortfolioOverview) {
     && portfolio.holdings.every((holding) => [holding.quantity, holding.lastPrice, holding.marketValueKrw].every((n) => Number.isFinite(n) && n >= 0)), "INVALID_VALUATION", "평가금액을 확인한 뒤 다시 준비합니다.");
   return portfolio;
 }
+async function activeRecipients(db: NotificationDb, store: Awaited<ReturnType<typeof notificationStore>>) {
+  return activeInvestorRecipients(store, totalReturnAccrualsFromRows(await readMonthlyInvestorPayouts(db)));
+}
 export async function prepareProduction(type: NotificationType, period: string | null, sourceId: string | null, now: Date, reason?: string, db: NotificationDb = prisma, portfolioInput?: PortfolioOverview, priorRecipients?: readonly PriorNotificationRecipient[]): Promise<PreparedNotification | null> {
   const store = await notificationStore(db);
-  const audience = priorRecipients === undefined ? activeInvestorRecipients(store) : retainedCorrectionRecipients(priorRecipients);
+  const audience = priorRecipients === undefined ? await activeRecipients(db, store) : retainedCorrectionRecipients(priorRecipients);
   if (type === "DISCLOSURE") {
-    const disclosure = sourceId ? await readDisclosure(sourceId) : null;
+    const disclosure = sourceId ? await readDisclosure(sourceId, db) : null;
     requireCondition(disclosure, "DISCLOSURE_MISSING", "원본 공시가 없습니다.");
     const rendered = renderDisclosureEmail({ disclosure, disclosureUrl: disclosureUrl(disclosure.id), correctionReason: reason });
     return { facts: { disclosure }, recipients: audience.map((r) => ({ userId: r.userId, userName: r.userName, rendered, facts: r })) };
@@ -124,7 +128,7 @@ export async function captureDisclosure(db: NotificationDb, disclosure: Disclosu
   }
   await db.notificationControl.upsert({ where: { id: "production" }, create: { id: "production", activatedAt: now }, update: {} });
   existing = await db.notificationEvent.create({ data: { businessKey: key, type: "DISCLOSURE", mode: "PRODUCTION", status: "READY", sourceId: disclosure.id, eligibleAt: now, payload: {} } });
-  const recipients = activeInvestorRecipients(await notificationStore(db));
+  const recipients = await activeRecipients(db, await notificationStore(db));
   await savePrepared(db, existing.id, { facts: { disclosure }, recipients: recipients.map((r) => ({ userId: r.userId, userName: r.userName, facts: r, rendered })) }, now);
   await db.notificationEvent.update({ where: { id: existing.id }, data: { sourceUpdatedAt: new Date(disclosure.updatedAt) } });
 }

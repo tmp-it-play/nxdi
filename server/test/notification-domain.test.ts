@@ -103,6 +103,19 @@ describe("Given investors can hold multiple intents in different states", () => 
       assert.equal(activeInvestorRecipients({ investmentIntents: [intent({ updatedAt: "2026-10-10T00:00:00.000Z" })], withdrawalIntents: [] }).length, 1);
     });
   });
+
+  describe("When a user withdrew the full principal but still holds total-return accruals", () => {
+    it("Then the accrued balance keeps the user active like the withdrawal limit does", () => {
+      const accruals = [
+        { userId: "closed-user", dividendMonth: "2026-08", amountKrw: 3_000 },
+        { userId: "user-1", dividendMonth: "2026-08", amountKrw: 2_000 }
+      ];
+      assert.deepEqual(activeInvestorRecipients(store, accruals), [
+        { userId: "user-1", userName: "투자자 1", investmentKrw: 127_000 },
+        { userId: "closed-user", userName: "투자자 1", investmentKrw: 3_000 }
+      ]);
+    });
+  });
 });
 
 describe("Given a monthly payout uses historical dividend eligibility and withdrawals", () => {
