@@ -1,7 +1,8 @@
 import { fetchExternal } from "./external-http.js";
 
 const USD_KRW_ENDPOINT = "https://open.er-api.com/v6/latest/USD";
-const REVALIDATE_SECONDS = 60 * 10;
+const REVALIDATE_MS = 60 * 10 * 1000;
+const FAILURE_RETRY_COOLDOWN_MS = 30 * 1000;
 export const MAX_VERIFIED_EXCHANGE_RATE_AGE_MS = 36 * 60 * 60 * 1000;
 
 type ExchangeRateApiResponse = {
@@ -21,6 +22,7 @@ export type ExchangeRateSnapshot = {
 
 let lastSuccessfulSnapshot: ExchangeRateSnapshot | undefined;
 let lastRequestAt = 0;
+let lastFailureAt = 0;
 let inFlightRequest: Promise<ExchangeRateSnapshot> | undefined;
 
 export class ExchangeRateUnavailableError extends Error {
@@ -46,8 +48,18 @@ export function isVerifiedExchangeRateFresh(
 }
 
 export async function fetchUsdKrwExchangeRate(): Promise<ExchangeRateSnapshot> {
-  if (lastSuccessfulSnapshot && Date.now() - lastRequestAt < REVALIDATE_SECONDS * 1000) {
-    return lastSuccessfulSnapshot;
+  const now = Date.now();
+  if (lastSuccessfulSnapshot) {
+    if (now - lastRequestAt < REVALIDATE_MS) {
+      return lastSuccessfulSnapshot;
+    }
+    if (
+      lastFailureAt > 0 &&
+      now - lastFailureAt < FAILURE_RETRY_COOLDOWN_MS &&
+      isVerifiedExchangeRateFresh(lastSuccessfulSnapshot, now)
+    ) {
+      return lastSuccessfulSnapshot;
+    }
   }
   if (inFlightRequest) return inFlightRequest;
   inFlightRequest = (async () => {
@@ -69,10 +81,12 @@ export async function fetchUsdKrwExchangeRate(): Promise<ExchangeRateSnapshot> {
           : new Date().toISOString(),
         source: "open.er-api.com"
       };
-      // Only a successful refresh starts the revalidate window, so a failure is retried on the next call.
+      // Success starts the 10-minute revalidate window; failures use a shorter cooldown to bound retries during outages.
       lastRequestAt = Date.now();
+      lastFailureAt = 0;
       return lastSuccessfulSnapshot;
     } catch {
+      lastFailureAt = Date.now();
       if (lastSuccessfulSnapshot && isVerifiedExchangeRateFresh(lastSuccessfulSnapshot)) {
         return lastSuccessfulSnapshot;
       }
