@@ -2705,7 +2705,8 @@ button.investment-intake-paused:disabled {
   }
 
   .certificate-actions,
-  .tds-toast-viewport {
+  .tds-toast-viewport,
+  .tds-toast-stack {
     display: none !important;
   }
 
