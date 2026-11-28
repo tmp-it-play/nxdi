@@ -51,7 +51,6 @@ export async function fetchUsdKrwExchangeRate(): Promise<ExchangeRateSnapshot> {
   }
   if (inFlightRequest) return inFlightRequest;
   inFlightRequest = (async () => {
-    lastRequestAt = Date.now();
     try {
       const response = await fetchExternal(USD_KRW_ENDPOINT, {}, { timeoutMs: 1500, retries: 0 });
       if (!response.ok) throw new Error(`Exchange rate fetch failed: ${response.status}`);
@@ -70,6 +69,8 @@ export async function fetchUsdKrwExchangeRate(): Promise<ExchangeRateSnapshot> {
           : new Date().toISOString(),
         source: "open.er-api.com"
       };
+      // Only a successful refresh starts the revalidate window, so a failure is retried on the next call.
+      lastRequestAt = Date.now();
       return lastSuccessfulSnapshot;
     } catch {
       if (lastSuccessfulSnapshot && isVerifiedExchangeRateFresh(lastSuccessfulSnapshot)) {
