@@ -671,9 +671,15 @@ function mergeSearchResults(
     .slice(0, 15);
 }
 
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+function kstMonth(time: number) {
+  return new Date(time + KST_OFFSET_MS).getUTCMonth() + 1;
+}
+
 function monthsFromDates(dates: string[]) {
   const months = dates
-    .map((date) => new Date(date).getMonth() + 1)
+    .map((date) => kstMonth(new Date(date).getTime()))
     .filter((month) => month >= 1 && month <= 12);
   return [...new Set(months)].sort((a, b) => a - b);
 }
@@ -759,7 +765,7 @@ async function fetchYahooDividendRecord(symbol: string): Promise<DividendRecord 
           ? annualDividendPerShare / regularMarketPrice
           : undefined,
       expectedPaymentMonths: [
-        ...new Set(rows.map((row) => new Date(Number(row.date) * 1000).getMonth() + 1))
+        ...new Set(rows.map((row) => kstMonth(Number(row.date) * 1000)))
       ].sort((a, b) => a - b),
       lastDividendPerShare: rows.length > 0 ? Number(rows[0]?.amount) : undefined,
       memo: rows.length > 0
