@@ -32,7 +32,6 @@ COPY --from=build --chown=node:node /app/prisma ./prisma
 COPY --from=build --chown=node:node /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build --chown=node:node /app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=build --chown=node:node /app/node_modules/@prisma/engines ./node_modules/@prisma/engines
-COPY --chown=node:node scripts/notification-baseline.mjs ./scripts/notification-baseline.mjs
 
 USER node
 
