@@ -527,7 +527,8 @@ export async function upsertManualHolding(input: Omit<Holding, "marketValue" | "
         where: { symbol },
         data: {
           name: input.name,
-          alias,
+          // Whitespace-only clears the alias like create does; undefined leaves it unchanged.
+          alias: alias === "" ? null : alias,
           lastPrice: input.lastPrice,
           profitLossRate,
           riskLevel: input.riskLevel ?? null
