@@ -41,9 +41,21 @@ async function close(signal: string) {
   closing = true;
   app.log.info({ signal }, "Shutting down");
   scheduler.stop();
-  await notificationWorker.stop();
-  await app.close();
-  await disconnectPrisma();
+  try {
+    await notificationWorker.stop();
+  } catch (error) {
+    app.log.error({ err: error }, "Notification worker stop failed");
+  }
+  try {
+    await app.close();
+  } catch (error) {
+    app.log.error({ err: error }, "HTTP server close failed");
+  }
+  try {
+    await disconnectPrisma();
+  } catch (error) {
+    app.log.error({ err: error }, "Prisma disconnect failed");
+  }
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
