@@ -433,9 +433,13 @@ async function readKrxSymbols() {
     })
   );
 
-  cachedKrxSymbols = mergeSearchResults([], groups.flat());
-  cachedKrxSymbolsAt = now;
-  return cachedKrxSymbols;
+  const symbols = mergeSearchResults([], groups.flat());
+  // An empty result means every KRX request failed; retry on the next call instead of caching it.
+  if (symbols.length > 0) {
+    cachedKrxSymbols = symbols;
+    cachedKrxSymbolsAt = now;
+  }
+  return symbols;
 }
 
 async function searchKrxSymbols(query: string): Promise<SymbolSearchResult[]> {
