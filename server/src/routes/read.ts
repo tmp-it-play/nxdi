@@ -78,7 +78,7 @@ export async function registerReadRoutes(app: FastifyInstance, models: ReadModel
   app.get("/api/stocks/:symbol", async (request, reply) => {
     const parsed = z.object({ symbol: z.string().trim().min(1).max(20) }).safeParse(request.params);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_symbol" });
-    const model = await models.stock(decodeURIComponent(parsed.data.symbol));
+    const model = await models.stock(parsed.data.symbol);
     if (!model) return reply.code(404).send({ error: "not_found" });
     return { user: requestUser(request), ...model };
   });
