@@ -23,7 +23,6 @@ export async function fetchExternal(
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     const abortFromCaller = () => controller.abort();
     let handedToCaller = false;
     let finished = false;
@@ -33,6 +32,12 @@ export async function fetchExternal(
       clearTimeout(timeout);
       init.signal?.removeEventListener("abort", abortFromCaller);
     };
+    // Also bounds responses whose body the caller never reads: abort cancels the stream and finish drops the listener.
+    const timeout = setTimeout(() => {
+      controller.abort();
+      finish();
+    }, timeoutMs);
+    timeout.unref?.();
     init.signal?.addEventListener("abort", abortFromCaller, { once: true });
     try {
       const response = await fetch(input, { ...init, signal: controller.signal });
