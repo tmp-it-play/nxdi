@@ -321,7 +321,7 @@ async function readOpenDartCorpCodes(timeoutMs = 8000) {
   const entry = zip.getEntry("CORPCODE.xml");
   if (!entry) return [];
 
-  const parser = new XMLParser({ ignoreAttributes: false, trimValues: true });
+  const parser = new XMLParser({ ignoreAttributes: false, trimValues: true, parseTagValue: false });
   const parsed = parser.parse(entry.getData().toString("utf-8")) as {
     result?: { list?: OpenDartCorpCodeRow | OpenDartCorpCodeRow[] };
   };
