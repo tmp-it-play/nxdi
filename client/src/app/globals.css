@@ -2505,7 +2505,8 @@ button.investment-intake-paused:disabled {
     padding: 0;
   }
 
-  .certificate-actions {
+  .certificate-actions,
+  .tds-toast-stack {
     display: none !important;
   }
 

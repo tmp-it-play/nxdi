@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
+import { resolveApiOrigin } from "./src/lib/api-origin";
 
-const apiOrigin = (process.env.API_ORIGIN ?? "https://kimtaeeun.site/nxdi-api").replace(/\/$/, "");
+const apiOrigin = resolveApiOrigin();
 
 const nextConfig: NextConfig = {
   async rewrites() {

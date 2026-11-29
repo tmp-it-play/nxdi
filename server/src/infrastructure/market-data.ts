@@ -182,11 +182,11 @@ function fmpApiKey() {
 }
 
 function krxOpenApiKey() {
-  return process.env.KRX_OPENAPI_AUTH_KEY?.trim() ?? process.env.KRX_AUTH_KEY?.trim();
+  return process.env.KRX_OPENAPI_AUTH_KEY?.trim() || process.env.KRX_AUTH_KEY?.trim() || undefined;
 }
 
 function openDartApiKey() {
-  return process.env.OPENDART_API_KEY?.trim() ?? process.env.DART_API_KEY?.trim();
+  return process.env.OPENDART_API_KEY?.trim() || process.env.DART_API_KEY?.trim() || undefined;
 }
 
 async function fetchWithTimeout(
@@ -321,7 +321,7 @@ async function readOpenDartCorpCodes(timeoutMs = 8000) {
   const entry = zip.getEntry("CORPCODE.xml");
   if (!entry) return [];
 
-  const parser = new XMLParser({ ignoreAttributes: false, trimValues: true });
+  const parser = new XMLParser({ ignoreAttributes: false, trimValues: true, parseTagValue: false });
   const parsed = parser.parse(entry.getData().toString("utf-8")) as {
     result?: { list?: OpenDartCorpCodeRow | OpenDartCorpCodeRow[] };
   };
@@ -433,9 +433,13 @@ async function readKrxSymbols() {
     })
   );
 
-  cachedKrxSymbols = mergeSearchResults([], groups.flat());
-  cachedKrxSymbolsAt = now;
-  return cachedKrxSymbols;
+  const symbols = mergeSearchResults([], groups.flat());
+  // An empty result means every KRX request failed; retry on the next call instead of caching it.
+  if (symbols.length > 0) {
+    cachedKrxSymbols = symbols;
+    cachedKrxSymbolsAt = now;
+  }
+  return symbols;
 }
 
 async function searchKrxSymbols(query: string): Promise<SymbolSearchResult[]> {
@@ -667,9 +671,15 @@ function mergeSearchResults(
     .slice(0, 15);
 }
 
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+function kstMonth(time: number) {
+  return new Date(time + KST_OFFSET_MS).getUTCMonth() + 1;
+}
+
 function monthsFromDates(dates: string[]) {
   const months = dates
-    .map((date) => new Date(date).getMonth() + 1)
+    .map((date) => kstMonth(new Date(date).getTime()))
     .filter((month) => month >= 1 && month <= 12);
   return [...new Set(months)].sort((a, b) => a - b);
 }
@@ -755,7 +765,7 @@ async function fetchYahooDividendRecord(symbol: string): Promise<DividendRecord 
           ? annualDividendPerShare / regularMarketPrice
           : undefined,
       expectedPaymentMonths: [
-        ...new Set(rows.map((row) => new Date(Number(row.date) * 1000).getMonth() + 1))
+        ...new Set(rows.map((row) => kstMonth(Number(row.date) * 1000)))
       ].sort((a, b) => a - b),
       lastDividendPerShare: rows.length > 0 ? Number(rows[0]?.amount) : undefined,
       memo: rows.length > 0

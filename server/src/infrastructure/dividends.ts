@@ -19,7 +19,7 @@ import { prisma } from "./prisma.js";
 const DIVIDEND_RECORD_STALE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function getNextPaymentMonth(months: number[]) {
-  const currentMonth = new Date().getMonth() + 1;
+  const currentMonth = new Date(Date.now() + 9 * 60 * 60 * 1000).getUTCMonth() + 1; // KST, independent of host TZ
   return months.find((month) => month >= currentMonth) ?? months[0];
 }
 

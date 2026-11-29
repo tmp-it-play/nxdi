@@ -78,7 +78,11 @@ function nonnegativeAmount(value: number, label: string, positive = false) {
   return value;
 }
 
-export function activeInvestorRecipients(store: NotificationStore): InvestorRecipient[] {
+/** Total-return accruals count as balance, matching investorBalances and the withdrawal limit. */
+export function activeInvestorRecipients(
+  store: NotificationStore,
+  totalReturnAccruals: readonly TotalReturnAccrual[] = []
+): InvestorRecipient[] {
   const recipients = new Map<string, InvestorRecipient>();
   for (const intent of store.investmentIntents) {
     if (intent.status !== "COMPLETED") continue;
@@ -89,6 +93,11 @@ export function activeInvestorRecipients(store: NotificationStore): InvestorReci
       userName: current?.userName ?? intent.userName,
       investmentKrw: (current?.investmentKrw ?? 0) + intent.amountKrw
     });
+  }
+  for (const accrual of totalReturnAccruals) {
+    if (accrual.amountKrw <= 0) continue;
+    const current = recipients.get(accrual.userId);
+    if (current) current.investmentKrw += accrual.amountKrw;
   }
   for (const intent of store.withdrawalIntents) {
     if (intent.status !== "COMPLETED") continue;

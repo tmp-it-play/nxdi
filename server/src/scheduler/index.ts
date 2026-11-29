@@ -7,10 +7,7 @@ import { runDividendSyncJob, runFinalizePreviousJob, runRefreshJob } from "../ro
 
 const TIMEZONE = "Asia/Seoul";
 const MARKET_CHART_PREWARM_CONCURRENCY = 3;
-const HOME_CHART_VARIANTS = [
-  { range: "1y", interval: "1d", limit: 252 },
-  { range: "1d", interval: "1d", limit: 1 }
-] as const;
+const HOME_CHART_VARIANTS = [{ range: "1y", interval: "1d", limit: 252 }] as const;
 
 async function logJob<T>(name: string, logger: FastifyBaseLogger, job: () => Promise<T>) {
   const startedAt = Date.now();

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { resolveApiOrigin } from "./api-origin";
 import type { RoadmapEvent } from "./roadmap";
 import type { NotificationsResponse } from "./notification-types";
 import type {
@@ -17,8 +18,6 @@ import type {
   WithdrawalIntentReference
 } from "./types";
 
-const DEFAULT_API_ORIGIN = "https://kimtaeeun.site/nxdi-api";
-
 // The packages intentionally do not share runtime code. Keep these DTOs aligned with
 // server/src/routes/read.ts and server/src/application/read-models.ts.
 
@@ -32,13 +31,9 @@ export class ApiError extends Error {
   }
 }
 
-function apiOrigin() {
-  return (process.env.API_ORIGIN ?? process.env.NXDI_API_ORIGIN ?? DEFAULT_API_ORIGIN).replace(/\/$/, "");
-}
-
 async function apiFetch<T>(path: string): Promise<T> {
   const session = (await cookies()).get("nxdi_session");
-  const response = await fetch(`${apiOrigin()}${path}`, {
+  const response = await fetch(`${resolveApiOrigin()}${path}`, {
     headers: session ? { cookie: `nxdi_session=${session.value}` } : undefined,
     cache: "no-store"
   });

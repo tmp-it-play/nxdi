@@ -292,7 +292,7 @@ export default async function AdminPage() {
 
       <PaginatedPanelTable
           className="dividend-table"
-          colSpan={7}
+          colSpan={6}
           emptyText="포트폴리오 종목이 없습니다."
           header={
             <tr>

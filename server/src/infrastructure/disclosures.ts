@@ -88,8 +88,8 @@ export async function readDisclosures(options: { take?: number } = {}) {
   return rows.map((row) => toDisclosure(row));
 }
 
-export async function readDisclosure(id: string) {
-  const row = await prisma.disclosure.findUnique({
+export async function readDisclosure(id: string, db: Prisma.TransactionClient = prisma) {
+  const row = await db.disclosure.findUnique({
     where: { id },
     include: { trades: { orderBy: { orderedAt: "desc" } } }
   });
