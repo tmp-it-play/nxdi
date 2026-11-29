@@ -8,5 +8,6 @@ tsconfig.tsbuildinfo
 npm-debug.log*
 .vercel
 .env*
+!.env.example
 runtime.env
 coverage
