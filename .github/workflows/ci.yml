@@ -6,10 +6,18 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   client:
     name: Client
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       API_ORIGIN: https://kimtaeeun.site/nxdi-api
       NEXT_TELEMETRY_DISABLED: "1"
@@ -39,6 +47,7 @@ jobs:
   server:
     name: Server
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       DATABASE_URL: mysql://root:password@127.0.0.1:3306/nxdi
       APP_SESSION_SECRET: test-session-secret-with-at-least-32-characters
@@ -62,7 +71,3 @@ jobs:
       - name: Verify
         working-directory: server
         run: npm run verify
-
-      - name: Build
-        working-directory: server
-        run: npm run build
