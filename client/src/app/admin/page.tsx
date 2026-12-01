@@ -568,7 +568,7 @@ export default async function AdminPage() {
       />
 
       <Panel>
-        <h2>의향별 지급액</h2>
+        <h2>투자자별 배당 계산</h2>
         <DividendAllocationCalculator
           defaultDividendMonth={monthlyDividendRecords[0]?.dividendMonth ?? roadmapToday.slice(0, 7)}
           companyDividendTransferRate={policy.companyDividendTransferRate}

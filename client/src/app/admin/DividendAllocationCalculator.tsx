@@ -2,22 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { Field, MutedText, TdsSelect } from "@/app/components/tds";
-import { calculateDividendAllocation } from "@/lib/dividend-allocation";
-import { formatDateTime, formatKrw, formatNumber } from "@/lib/format";
+import type { DividendAllocationIntentDto } from "@/lib/api";
+import { calculateDividendAllocation, dividendBalancesByInvestor } from "@/lib/dividend-allocation";
+import { formatKrw, formatNumber } from "@/lib/format";
 import type { PayoutMode } from "@/lib/types";
-
-type DividendAllocationIntent = {
-  id: string;
-  userId: string;
-  userName: string;
-  userEmail: string;
-  amountKrw: number;
-  createdAt: string;
-  updatedAt: string;
-  eligibleFromMonth: string;
-  source: "INVESTMENT_INTENT" | "TOTAL_RETURN_ACCRUAL";
-  payoutMode: PayoutMode;
-};
 
 type MonthlyDividendRecord = {
   dividendMonth: string;
@@ -28,7 +16,7 @@ type MonthlyDividendRecord = {
 type DividendAllocationCalculatorProps = {
   companyDividendTransferRate: number;
   annualManagementFeeRate: number;
-  principalsByMonth: Record<string, DividendAllocationIntent[]>;
+  principalsByMonth: Record<string, DividendAllocationIntentDto[]>;
   monthlyDividendRecords: MonthlyDividendRecord[];
   defaultDividendMonth: string;
   monthlyInvestorDividendCapRate: number;
@@ -55,43 +43,37 @@ export function DividendAllocationCalculator({
   totalMarketValueKrw
 }: DividendAllocationCalculatorProps) {
   const [dividendMonth, setDividendMonth] = useState(defaultDividendMonth);
-  const [selectedIntentId, setSelectedIntentId] = useState(
-    () => principalsByMonth[defaultDividendMonth]?.[0]?.id ?? ""
+  const [selectedUserId, setSelectedUserId] = useState(
+    () => principalsByMonth[defaultDividendMonth]?.[0]?.userId ?? ""
   );
   const monthlyDividendRecord = monthlyDividendRecords.find(
     (record) => record.dividendMonth === dividendMonth
   );
   const actualDividendKrw = monthlyDividendRecord?.actualDividendKrw ?? 0;
 
-  const eligibleIntents = useMemo(
-    () => principalsByMonth[dividendMonth] ?? [],
+  const investors = useMemo(
+    () => dividendBalancesByInvestor(principalsByMonth[dividendMonth] ?? []),
     [dividendMonth, principalsByMonth]
   );
-  const investorPrincipalKrw = eligibleIntents.reduce((sum, intent) => sum + intent.amountKrw, 0);
-
-  const selectedIntent = useMemo(
-    () => eligibleIntents.find((intent) => intent.id === selectedIntentId) ?? eligibleIntents[0],
-    [eligibleIntents, selectedIntentId]
-  );
+  const investorPrincipalKrw = investors.reduce((sum, investor) => sum + investor.eligiblePrincipalKrw, 0);
+  const selectedInvestor = investors.find((investor) => investor.userId === selectedUserId) ?? investors[0];
   const allocation = calculateDividendAllocation({
     actualDividendKrw,
-    selectedInvestmentKrw: selectedIntent?.amountKrw ?? 0,
+    selectedInvestmentKrw: selectedInvestor?.eligiblePrincipalKrw ?? 0,
     investorPrincipalKrw,
     totalMarketValueKrw,
     companyDividendTransferRate,
     annualManagementFeeRate,
     monthlyInvestorDividendCapRate
   });
-  const isTotalReturn = selectedIntent?.payoutMode === "TOTAL_RETURN";
+  const isTotalReturn = selectedInvestor?.payoutMode === "TOTAL_RETURN";
   const canCalculate =
     investorPrincipalKrw > 0 &&
-    Boolean(selectedIntent) &&
+    Boolean(selectedInvestor) &&
     Boolean(monthlyDividendRecord);
   const unavailableMessage = !monthlyDividendRecord
     ? "선택한 지급월의 외부 증권사 월 합계가 등록되지 않았습니다."
-    : investorPrincipalKrw <= 0
-      ? "선택한 지급월에 계산할 완료 투자 의향 잔액이 없습니다."
-      : "배당 대상 투자 의향서가 없습니다.";
+    : "선택한 지급월에 배당 대상 잔액이 있는 투자자가 없습니다.";
 
   return (
     <div className="dividend-allocation-calculator">
@@ -105,21 +87,17 @@ export function DividendAllocationCalculator({
           />
           <p className="field-help">완료된 투자 의향과 토탈 리턴 편입액은 다음 달부터 포함하고, 완료된 출금 의향은 투자자별 FIFO로 차감합니다.</p>
         </Field>
-        <Field htmlFor="dividend-allocation-intent" label="완료된 투자 의향서">
+        <Field htmlFor="dividend-allocation-investor" label="배당 대상 투자자">
           <TdsSelect
-            id="dividend-allocation-intent"
-            value={selectedIntent?.id ?? ""}
-            onChange={(event) => setSelectedIntentId(event.target.value)}
-            disabled={eligibleIntents.length === 0}
+            id="dividend-allocation-investor"
+            value={selectedInvestor?.userId ?? ""}
+            onChange={(event) => setSelectedUserId(event.target.value)}
+            disabled={investors.length === 0}
           >
-            {eligibleIntents.length === 0 ? <option value="">배당 대상 의향서 없음</option> : null}
-            {eligibleIntents.map((intent) => (
-              <option key={intent.id} value={intent.id}>
-                {intent.userName} · {formatKrw(intent.amountKrw)} ·{" "}
-                {intent.source === "TOTAL_RETURN_ACCRUAL"
-                  ? `TR 누적 편입 (${intent.eligibleFromMonth}부터)`
-                  : formatDateTime(intent.createdAt)}{" "}
-                · {PAYOUT_MODE_LABELS[intent.payoutMode]}
+            {investors.length === 0 ? <option value="">배당 대상 투자자 없음</option> : null}
+            {investors.map((investor) => (
+              <option key={investor.userId} value={investor.userId}>
+                {investor.userName} · {formatKrw(investor.eligiblePrincipalKrw)} · {PAYOUT_MODE_LABELS[investor.payoutMode]}
               </option>
             ))}
           </TdsSelect>
@@ -135,7 +113,7 @@ export function DividendAllocationCalculator({
 
       <div className="dividend-allocation-summary" aria-label="배당 배분 요약">
         <div>
-          <span>의향 기반 가정원금 합계</span>
+          <span>배당 대상 잔액 합계</span>
           <strong>{formatKrw(allocation.investorPrincipalKrw)}</strong>
         </div>
         <div>
@@ -186,7 +164,7 @@ export function DividendAllocationCalculator({
               <strong>{formatKrw(allocation.allocationKrw)}</strong>
             </div>
             <div>
-              <span>선택 의향 재투자액</span>
+              <span>선택 투자자 재투자액</span>
               <strong>{formatKrw(allocation.selectedInvestorReinvestmentKrw)}</strong>
             </div>
           </>
@@ -198,17 +176,20 @@ export function DividendAllocationCalculator({
       ) : (
         <div className="dividend-allocation-selected">
           <div>
-            <span>선택된 의향서</span>
-            <strong>{selectedIntent.userName}</strong>
-            <MutedText>{selectedIntent.userEmail}</MutedText>
+            <span>선택 투자자</span>
+            <strong>{selectedInvestor.userName}</strong>
+            <MutedText>{selectedInvestor.userEmail}</MutedText>
           </div>
           <div>
-            <span>완료 기준일</span>
-            <strong>{formatDateTime(selectedIntent.updatedAt)}</strong>
+            <span>배당 대상 잔액</span>
+            <strong>{formatKrw(selectedInvestor.eligiblePrincipalKrw)}</strong>
+            {selectedInvestor.totalReturnBalanceKrw > 0 ? (
+              <MutedText>토탈 리턴 편입 잔액 {formatKrw(selectedInvestor.totalReturnBalanceKrw)} 포함</MutedText>
+            ) : null}
           </div>
           <div>
             <span>수령 방식</span>
-            <strong>{PAYOUT_MODE_LABELS[selectedIntent.payoutMode]}</strong>
+            <strong>{PAYOUT_MODE_LABELS[selectedInvestor.payoutMode]}</strong>
             {isTotalReturn ? <MutedText>현금 지급 없이 다음 달부터 계산 잔액에 편입됩니다.</MutedText> : null}
           </div>
           <div>

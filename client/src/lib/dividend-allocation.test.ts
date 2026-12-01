@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { calculateDividendAllocation, type DividendAllocationInput } from "./dividend-allocation";
+import type { DividendAllocationIntentDto } from "./api";
+import { calculateDividendAllocation, dividendBalancesByInvestor, type DividendAllocationInput } from "./dividend-allocation";
 
 const SERVER_POLICY = {
   companyDividendTransferRate: 0.2,
@@ -18,6 +19,36 @@ function previewInput(overrides: Partial<DividendAllocationInput> = {}): Dividen
     ...overrides
   };
 }
+
+describe("Given investors with the same name and multiple eligible principal entries", () => {
+  const investment: DividendAllocationIntentDto = {
+    id: "investment-1", userId: "a", userName: "동명이인", userEmail: "a@example.com",
+    source: "INVESTMENT_INTENT", payoutMode: "TOTAL_RETURN", amountKrw: 20_000,
+    createdAt: "2026-08-01T00:00:00Z", updatedAt: "2026-08-02T00:00:00Z", eligibleFromMonth: "2026-09"
+  };
+  const accrual: DividendAllocationIntentDto = {
+    ...investment, id: "accrual-1", source: "TOTAL_RETURN_ACCRUAL", amountKrw: 285, eligibleFromMonth: "2026-10"
+  };
+
+  describe("When the calculator groups the selected month's remaining balances", () => {
+    const balances = dividendBalancesByInvestor([
+      investment, accrual,
+      { ...investment, id: "investment-2", amountKrw: 10_000 },
+      { ...accrual, id: "accrual-2", eligibleFromMonth: "2026-11", amountKrw: 299 },
+      { ...accrual, id: "accrual-3", userId: "b", userEmail: "b@example.com", payoutMode: "MONTHLY_CASH", amountKrw: 500 }
+    ]);
+
+    it("Then each account has one balance including all its eligible investments and accruals", () => {
+      assert.deepEqual(balances.map(({ userId, eligiblePrincipalKrw, totalReturnBalanceKrw }) =>
+        [userId, eligiblePrincipalKrw, totalReturnBalanceKrw]
+      ), [["a", 30_584, 584], ["b", 500, 500]]);
+    });
+
+    it("Then an account with only prior accruals retains the payout mode for the selected month", () => {
+      assert.equal(balances.find((investor) => investor.userId === "b")?.payoutMode, "MONTHLY_CASH");
+    });
+  });
+});
 
 describe("Given the policy DTO supplied by the server", () => {
   describe("when the browser renders an instant dividend-allocation preview", () => {
